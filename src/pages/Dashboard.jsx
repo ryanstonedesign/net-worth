@@ -11,6 +11,7 @@ import {
   buildAccountModels,
   customForecastCount,
   generateForecast,
+  historyGrowthByAccount,
   monthIndex,
 } from '../lib/forecast'
 import { markerPlan } from '../lib/chartTicks'
@@ -449,6 +450,7 @@ export default function Dashboard({
           exclusions={exclusions}
           monthBalances={snapshot}
           monthContributions={contribSnapshot}
+          historyGrowth={historyGrowthByAccount(data.categories, data.snapshots, data.contributions || {}, history.map(h => h.month), exclusions)}
           setEstimateExclusion={setEstimateExclusion}
         />
       )}
@@ -474,9 +476,10 @@ export default function Dashboard({
           <ul style={{ fontSize: 14, color: 'var(--c-ink-mute)', lineHeight: 1.5, marginBottom: 16, paddingLeft: 20 }}>
             <li style={{ marginBottom: 8 }}>
               Grows by the annual growth rate you set on the account, applied as a
-              compounding monthly rate. This must be entered manually — past balance
-              changes are not used to infer growth, and accounts without a rate
-              project at 0%.
+              compounding monthly rate. Leave the rate blank and the account uses
+              its average monthly growth so far instead: each month's balance
+              change, minus what you contributed. Accounts with less than two
+              months of history project at 0%.
             </li>
             <li>
               Receives its average monthly contribution, based on the contributions
@@ -495,12 +498,11 @@ export default function Dashboard({
           <p style={{ fontSize: 14, color: 'var(--c-ink-mute)', lineHeight: 1.5, marginBottom: 8 }}>
             <strong style={{ color: 'var(--c-ink-body)', fontWeight: 600 }}>One-off jumps.</strong>{' '}
             If an account's value changes for a reason that isn't growth, like a
-            revaluation, open the account in its category and tick "Exclude
-            [month]'s growth from future estimates". That month's change is left
-            out, so estimates grow from where the account would be without the
-            jump, and its contribution doesn't count toward the monthly average.
-            The balance you entered stays as it is, and only the month you were
-            viewing is affected.
+            revaluation or a rollover, open the account in its category and tick
+            "Exclude [month]'s growth from future estimates". That month is left
+            out of the account's average growth and average contribution. The
+            balance itself still counts, so estimates start from it, and only the
+            month you were viewing is affected.
           </p>
         </Modal>
       )}

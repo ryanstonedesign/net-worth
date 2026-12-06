@@ -263,8 +263,13 @@ export function getValue(dataset, { targetId = PORTFOLIO_TARGET, month }) {
 
   const warnings = []
   const defaultedIds = dataset.coverage.defaultedGrowthAccountIds.filter(id => target.accountIds.includes(id))
-  if (defaultedIds.length) {
-    warnings.push(`0% growth is assumed because no rate is saved for ${formatAccountNames(accountNames(dataset, defaultedIds))}.`)
+  const historyIds = defaultedIds.filter(id => dataset.models[id]?.growthFromHistory)
+  const zeroIds = defaultedIds.filter(id => !dataset.models[id]?.growthFromHistory)
+  if (historyIds.length) {
+    warnings.push(`Growth is estimated from recorded history because no rate is saved for ${formatAccountNames(accountNames(dataset, historyIds))}.`)
+  }
+  if (zeroIds.length) {
+    warnings.push(`0% growth is assumed because no rate is saved and there isn't enough history for ${formatAccountNames(accountNames(dataset, zeroIds))}.`)
   }
   if (dataset.coverage.staleMonths > 0) warnings.push(`Forecast starts from data ${dataset.coverage.staleMonths} month(s) old.`)
   if (dataset.coverage.incompleteMonths.length) warnings.push('Some recorded snapshots are incomplete.')
@@ -403,6 +408,7 @@ export function getAssumptions(dataset, targetIds = [PORTFOLIO_TARGET]) {
         growthPercent: model ? Math.round(model.annual * 10000) / 100 : null,
         averageMonthlyContribution: model ? Math.round(model.contribution) : null,
         growthWasDefaulted: dataset.coverage.defaultedGrowthAccountIds.includes(id),
+        growthFromHistory: !!model?.growthFromHistory,
         validForForecast: !dataset.coverage.invalidGrowthAccountIds.includes(id),
       }
     }),

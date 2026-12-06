@@ -45,7 +45,7 @@ describe('Ask Worthfolio local orchestration', () => {
     expect(result.evidence[0].month).toBe('2036-08')
   })
 
-  it('answers imported-account forecasts with a visible 0% growth warning', () => {
+  it('answers imported-account forecasts with a visible history-growth warning', () => {
     const scenarioData = data()
     delete scenarioData.categories[0].accounts[0].growth
     const hook = {
@@ -60,7 +60,7 @@ describe('Ask Worthfolio local orchestration', () => {
     )
 
     expect(result.answer.status).toBe('answered')
-    expect(result.evidence[0].quality.warnings.join(' ')).toContain('0% growth')
+    expect(result.evidence[0].quality.warnings.join(' ')).toContain('estimated from recorded history')
   })
 
   it('names a scenario whose invalid assumptions prevent comparison', () => {

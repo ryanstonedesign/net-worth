@@ -226,4 +226,39 @@ describe('estimate exclusions', () => {
     const excluded = generateForecast(home, models, overrides, {}, '2026-02', 3, { '2026-04': { house: true } })
     expect(excluded.map(p => p.accounts.house)).toEqual([1010, 5000, 5010])
   })
+
+  it('averages history growth when no rate is typed, skipping excluded months', () => {
+    const blank = [{ ...home[0], contributing: false, accounts: [{ id: 'house', name: 'House' }] }]
+    const history = {
+      '2026-09': { house: 300000 },
+      '2026-10': { house: 303000 },
+      '2026-11': { house: 306030 },
+      '2026-12': { house: 400000 }, // revaluation
+    }
+    const hm = Object.keys(history)
+    const withJump = buildAccountModels(blank, history, {}, hm, '2026-12')
+    expect(withJump.house.growthFromHistory).toBe(true)
+    expect(withJump.house.annual).toBeGreaterThan(1)
+
+    const models = buildAccountModels(blank, history, {}, hm, '2026-12', { '2026-12': { house: true } })
+    expect(models.house.base).toBe(400000) // the real balance stands
+    expect(models.house.annual).toBeCloseTo(Math.pow(1.01, 12) - 1, 6) // +1%/mo
+    const [jan] = generateForecast(blank, models, {}, {}, '2026-12', 1)
+    expect(jan.accounts.house).toBe(404000)
+  })
+
+  it('takes contributions out of history growth', () => {
+    const blank = [{ ...home[0], accounts: [{ id: 'house', name: 'House', growth: '' }] }]
+    const history = { '2026-01': { house: 1000 }, '2026-02': { house: 1110 } }
+    const models = buildAccountModels(blank, history, { '2026-02': { house: 100 } }, Object.keys(history), '2026-02')
+    expect(models.house.annual).toBeCloseTo(Math.pow(1.01, 12) - 1, 6)
+  })
+
+  it('lets a typed rate, including 0, win over history', () => {
+    const typed = [{ ...home[0], accounts: [{ id: 'house', name: 'House', growth: '0' }] }]
+    const history = { '2026-01': { house: 1000 }, '2026-02': { house: 2000 } }
+    const models = buildAccountModels(typed, history, {}, Object.keys(history), '2026-02')
+    expect(models.house.annual).toBe(0)
+    expect(models.house.growthFromHistory).toBe(false)
+  })
 })
