@@ -59,7 +59,7 @@ describe('forecast insight evidence', () => {
     expect(result.evidence.display).toMatch(/^\$/)
   })
 
-  it('estimates growth from history when an account has no saved growth rate', () => {
+  it('uses the dashboard 0% default when an account has no saved growth rate', () => {
     const data = sampleData()
     delete data.categories[0].accounts[0].growth
     const dataset = createForecastDataset(data, { currentMonth: '2026-08' })
@@ -67,30 +67,12 @@ describe('forecast insight evidence', () => {
 
     expect(result.status).toBe('ok')
     expect(result.evidence.quality.complete).toBe(false)
-    expect(result.evidence.quality.warnings.join(' ')).toContain('estimated from recorded history')
-    expect(result.evidence.quality.warnings.join(' ')).toContain('Brokerage')
-    // 1,000 → 1,800 over a year, less the 100 contributed: +70%.
-    expect(getAssumptions(dataset).accounts.find(account => account.id === 'brokerage')).toMatchObject({
-      growthPercent: 70,
-      growthWasDefaulted: true,
-      growthFromHistory: true,
-      validForForecast: true,
-    })
-  })
-
-  it('uses the dashboard 0% default when there is no rate and not enough history', () => {
-    const data = sampleData()
-    delete data.categories[0].accounts[0].growth
-    delete data.snapshots['2025-08']
-    const dataset = createForecastDataset(data, { currentMonth: '2026-08' })
-    const result = getValue(dataset, { targetId: 'portfolio', month: '2027-08' })
-
-    expect(result.status).toBe('ok')
     expect(result.evidence.quality.warnings.join(' ')).toContain('0% growth')
+    expect(result.evidence.quality.warnings.join(' ')).toContain('Brokerage')
     expect(getAssumptions(dataset).accounts.find(account => account.id === 'brokerage')).toMatchObject({
       growthPercent: 0,
       growthWasDefaulted: true,
-      growthFromHistory: false,
+      validForForecast: true,
     })
   })
 

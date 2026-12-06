@@ -25,79 +25,21 @@ export function isExcluded(exclusions, month, accountId) {
   return !!exclusions?.[month]?.[accountId]
 }
 
-// True when the account has no growth rate typed in (blank, not 0).
-export function hasNoGrowthRate(account) {
-  return account?.growth == null || String(account.growth).trim() === ''
-}
-
-// The account's average growth from its recorded history, as an annual rate
-// (0.04 = 4%), or null with fewer than two recorded months to compare. Each
-// month's growth is its balance change less the contributions recorded for it,
-// as a share of the balance before; a gap of several months counts as that
-// many months of steady growth. Excluded months are left out of the average.
-export function historyAnnualGrowth(accountId, points, contributions, contributing, exclusions = {}) {
-  const monthlyRates = []
-  for (let i = 1; i < points.length; i += 1) {
-    const prev = points[i - 1]
-    const cur = points[i]
-    if (isExcluded(exclusions, cur.month, accountId) || !(prev.value > 0)) continue
-    const gap = monthIndex(cur.month) - monthIndex(prev.month)
-    if (!(gap > 0)) continue
-    let contributed = 0
-    if (contributing) {
-      for (let step = 1; step <= gap; step += 1) {
-        contributed += Number(contributions?.[getAdjacentMonth(prev.month, step)]?.[accountId]) || 0
-      }
-    }
-    // A balance can't fall more than all the way; keep the factor positive.
-    const factor = Math.max(0.01, (cur.value - contributed) / prev.value)
-    monthlyRates.push(Math.pow(factor, 1 / gap) - 1)
-  }
-  if (!monthlyRates.length) return null
-  const monthly = monthlyRates.reduce((total, rate) => total + rate, 0) / monthlyRates.length
-  return Math.pow(1 + monthly, 12) - 1
-}
-
-// History-average growth (annual rate) for every account that has enough
-// history, whether or not it has a typed rate — for showing what a blank rate
-// would use.
-export function historyGrowthByAccount(categories, snapshots, contributions, historyMonths, exclusions = {}) {
-  const out = {}
-  for (const category of categories || []) {
-    for (const account of category.accounts || []) {
-      const series = historyMonths
-        .map(month => ({ month, value: snapshots?.[month]?.[account.id] }))
-        .filter(point => point.value != null)
-      const rate = historyAnnualGrowth(account.id, series, contributions, category.contributing, exclusions)
-      if (rate != null) out[account.id] = rate
-    }
-  }
-  return out
-}
-
 // Build the exact account model used by the chart. Missing contribution months
 // remain omitted here for behavior parity; the insight layer separately reports
 // whether that makes an answer incomplete or assumption-heavy.
 //
-// Growth is the rate typed on the account; with none typed, it's the account's
-// average growth from its recorded history (0% without enough history).
-//
 // A month the user excluded for an account (a one-off adjustment) is left out
-// of both averages: history growth and the monthly contribution. The balance
-// itself is real: estimates always start from the latest recorded value.
+// of the averages the estimate is built from — today, the monthly contribution
+// average. The balance itself is real: estimates always start from the latest
+// recorded value.
 export function buildAccountModels(categories, snapshots, contributions, historyMonths, currentMonth, exclusions = {}) {
   const contributionMonths = Object.keys(contributions || {}).filter(month => month <= currentMonth)
   const models = {}
 
   for (const category of categories || []) {
     for (const account of category.accounts || []) {
-      const series = historyMonths
-        .map(month => ({ month, value: snapshots?.[month]?.[account.id] }))
-        .filter(point => point.value != null)
-      const fromHistory = hasNoGrowthRate(account) && !account.startMonth
-        ? historyAnnualGrowth(account.id, series, contributions, category.contributing, exclusions)
-        : null
-      const annual = fromHistory ?? (Number(account.growth) || 0) / 100
+      const annual = (Number(account.growth) || 0) / 100
 
       // An explicit per-account assumption (set by what-if scenarios) wins over
       // the recorded-history average, so accounts without history can still
@@ -117,6 +59,9 @@ export function buildAccountModels(categories, snapshots, contributions, history
         }
       }
 
+      const series = historyMonths
+        .map(month => ({ month, value: snapshots?.[month]?.[account.id] }))
+        .filter(point => point.value != null)
       // Accounts with no recorded history fall back to an explicit opening
       // balance when one is set (what-if accounts), otherwise 0. This is an
       // assumption, never a recorded snapshot — writing a partial snapshot for
@@ -130,8 +75,6 @@ export function buildAccountModels(categories, snapshots, contributions, history
         base,
         contribution,
         annual,
-        // True when `annual` is the history average rather than a typed rate.
-        growthFromHistory: fromHistory != null,
         // Set only by what-if accounts that open partway through the
         // forecast; undefined means "already open at the forecast origin".
         startMonth: account.startMonth || null,
