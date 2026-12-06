@@ -21,6 +21,7 @@ export default function EditCategorySheet({
   month,
   exclusions = {},
   monthBalances = {},
+  monthContributions = {},
   setEstimateExclusion,
 }) {
   const isNew = !category
@@ -205,9 +206,12 @@ export default function EditCategorySheet({
             </div>
             <p className="growth-hint">Used for future estimates</p>
           </div>
-          {/* Only a month with an entered balance has a change to exclude. */}
+          {/* Only a month with an entered balance or contribution has
+              anything to exclude. */}
           {accountView.mode === 'edit' && !isNew && month
-            && (monthBalances[accountView.id] != null || exclusions?.[month]?.[accountView.id]) && (
+            && (monthBalances[accountView.id] != null
+              || monthContributions[accountView.id] != null
+              || exclusions?.[month]?.[accountView.id]) && (
             <div className="form-group">
               <label className="checkbox-row">
                 <input

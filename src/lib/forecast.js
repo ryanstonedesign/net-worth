@@ -32,7 +32,8 @@ export function isExcluded(exclusions, month, accountId) {
 // A month the user excluded for an account (a one-off revaluation, say) has its
 // change — that month's balance minus the one before it — taken back out of the
 // starting balance, so later estimates grow from where the account would be
-// without the jump. The balance itself stays on record and still shows.
+// without the jump, and its contribution is left out of the monthly average.
+// The balance itself stays on record and still shows.
 export function buildAccountModels(categories, snapshots, contributions, historyMonths, currentMonth, exclusions = {}) {
   const contributionMonths = Object.keys(contributions || {}).filter(month => month <= currentMonth)
   const models = {}
@@ -50,6 +51,7 @@ export function buildAccountModels(categories, snapshots, contributions, history
           contribution = Number(account.monthlyContribution)
         } else {
           const contributionSeries = contributionMonths
+            .filter(month => !isExcluded(exclusions, month, account.id))
             .map(month => contributions?.[month]?.[account.id])
             .filter(value => value != null)
           if (contributionSeries.length) {

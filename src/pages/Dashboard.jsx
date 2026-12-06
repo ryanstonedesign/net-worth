@@ -448,6 +448,7 @@ export default function Dashboard({
           month={selectedMonth}
           exclusions={exclusions}
           monthBalances={snapshot}
+          monthContributions={contribSnapshot}
           setEstimateExclusion={setEstimateExclusion}
         />
       )}
@@ -497,8 +498,9 @@ export default function Dashboard({
             revaluation, open the account in its category and tick "Exclude
             [month]'s growth from future estimates". That month's change is left
             out, so estimates grow from where the account would be without the
-            jump. The balance you entered stays as it is, and only the month you
-            were viewing is affected.
+            jump, and its contribution doesn't count toward the monthly average.
+            The balance you entered stays as it is, and only the month you were
+            viewing is affected.
           </p>
         </Modal>
       )}

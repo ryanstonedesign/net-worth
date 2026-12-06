@@ -213,12 +213,12 @@ describe('estimate exclusions', () => {
     expect(models.house.contribution).toBe(25050)
   })
 
-  it('takes an excluded month\'s change out of the starting balance', () => {
+  it('takes an excluded month\'s change and contribution out of the estimates', () => {
     const exclusions = { '2026-02': { house: true } }
     const models = buildAccountModels(home, snapshots, contributions, months, '2026-02', exclusions)
     expect(models.house.base).toBe(300000)
-    // Contributions are not growth; the average is unchanged.
-    expect(models.house.contribution).toBe(25050)
+    // February's one-off contribution is out of the average too.
+    expect(models.house.contribution).toBe(100)
   })
 
   it('keeps later growth on top of the excluded jump removed', () => {
