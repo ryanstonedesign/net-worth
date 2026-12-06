@@ -217,10 +217,7 @@ export default function EditCategorySheet({
                   Exclude {formatMonthDisplay(month).split(' ')[0]}'s value from future estimates
                 </span>
               </label>
-              <p className="growth-hint">
-                For a one-off jump, like a revaluation, that isn't real growth.
-                Applies to {formatMonthDisplay(month)} only.
-              </p>
+              <p className="growth-hint">Use for one-off adjustments that don't repeat</p>
             </div>
           )}
         </>
