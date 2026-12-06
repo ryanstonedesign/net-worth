@@ -178,7 +178,6 @@ export function createForecastDataset(data, {
         safeData.contributions,
         lastRecordedMonth,
         Math.min(maxMonths, MAX_FORECAST_MONTHS),
-        safeData.estimateExclusions,
       )
     : []
 

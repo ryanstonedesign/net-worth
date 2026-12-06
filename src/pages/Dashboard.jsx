@@ -152,7 +152,7 @@ export default function Dashboard({
 
   const exclusions    = data.estimateExclusions || {}
   const accountModels = buildAccountModels(data.categories, data.snapshots, data.contributions || {}, history.map(h => h.month), currentMonth, exclusions)
-  const forecastData  = generateForecast(data.categories, accountModels, data.snapshots, data.contributions || {}, lastDataMonth, forecastCount, exclusions)
+  const forecastData  = generateForecast(data.categories, accountModels, data.snapshots, data.contributions || {}, lastDataMonth, forecastCount)
   const forecastMap   = Object.fromEntries(forecastData.map(d => [d.month, d.netWorth]))
   const forecastByMonth = Object.fromEntries(forecastData.map(d => [d.month, d]))
 
@@ -250,7 +250,7 @@ export default function Dashboard({
     const GOAL_HORIZON = MAX_FORECAST_MONTHS // same ceiling as the custom range
     const goalForecast = generateForecast(
       data.categories, accountModels, data.snapshots, data.contributions || {},
-      lastDataMonth, GOAL_HORIZON, exclusions,
+      lastDataMonth, GOAL_HORIZON,
     )
     const crossing = goalForecast.find(d => d.netWorth >= goal)
     if (crossing) {
