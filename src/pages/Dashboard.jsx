@@ -101,6 +101,7 @@ export default function Dashboard({
   deleteAccount,
   renameAccount,
   setAccountGrowth,
+  setEstimateExclusion,
   updateContributions,
   getContribution,
   clearMonthSnapshot,
@@ -149,8 +150,9 @@ export default function Dashboard({
   // The history window also extends back to include a past month being viewed.
   const filteredHistory = getFilteredHistory(history, timeRange, selectedMonth)
 
-  const accountModels = buildAccountModels(data.categories, data.snapshots, data.contributions || {}, history.map(h => h.month), currentMonth)
-  const forecastData  = generateForecast(data.categories, accountModels, data.snapshots, data.contributions || {}, lastDataMonth, forecastCount)
+  const exclusions    = data.estimateExclusions || {}
+  const accountModels = buildAccountModels(data.categories, data.snapshots, data.contributions || {}, history.map(h => h.month), currentMonth, exclusions)
+  const forecastData  = generateForecast(data.categories, accountModels, data.snapshots, data.contributions || {}, lastDataMonth, forecastCount, exclusions)
   const forecastMap   = Object.fromEntries(forecastData.map(d => [d.month, d.netWorth]))
   const forecastByMonth = Object.fromEntries(forecastData.map(d => [d.month, d]))
 
@@ -248,7 +250,7 @@ export default function Dashboard({
     const GOAL_HORIZON = MAX_FORECAST_MONTHS // same ceiling as the custom range
     const goalForecast = generateForecast(
       data.categories, accountModels, data.snapshots, data.contributions || {},
-      lastDataMonth, GOAL_HORIZON,
+      lastDataMonth, GOAL_HORIZON, exclusions,
     )
     const crossing = goalForecast.find(d => d.netWorth >= goal)
     if (crossing) {
@@ -443,6 +445,9 @@ export default function Dashboard({
           deleteAccount={deleteAccount}
           renameAccount={renameAccount}
           setAccountGrowth={setAccountGrowth}
+          month={selectedMonth}
+          exclusions={exclusions}
+          setEstimateExclusion={setEstimateExclusion}
         />
       )}
 
@@ -481,9 +486,17 @@ export default function Dashboard({
             your estimated net worth. The monthly increase is the difference between
             this month's projection and the previous month's.
           </p>
-          <p style={{ fontSize: 14, color: 'var(--c-ink-mute)', lineHeight: 1.5, marginBottom: 8 }}>
+          <p style={{ fontSize: 14, color: 'var(--c-ink-mute)', lineHeight: 1.5, marginBottom: 16 }}>
             Entering a balance or contribution for a future month replaces its
             estimate, and later months build on what you entered.
+          </p>
+          <p style={{ fontSize: 14, color: 'var(--c-ink-mute)', lineHeight: 1.5, marginBottom: 8 }}>
+            <strong style={{ color: 'var(--c-ink-body)', fontWeight: 600 }}>One-off jumps.</strong>{' '}
+            If an account's value changes for a reason that isn't growth, like a
+            revaluation or a rollover, open the account in its category and tick
+            "Exclude [month]'s value from future estimates". Estimates then skip
+            that month's balance and contribution for the account. It applies only
+            to the month you were viewing, not the months after it.
           </p>
         </Modal>
       )}

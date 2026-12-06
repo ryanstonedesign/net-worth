@@ -444,6 +444,7 @@ export function useData({ initialData = null, onChange = null } = {}) {
             ...s.data,
             snapshots: { ...future(s.data.snapshots), ...past(src.data.snapshots) },
             contributions: { ...future(s.data.contributions), ...past(src.data.contributions) },
+            estimateExclusions: { ...future(s.data.estimateExclusions), ...past(src.data.estimateExclusions) },
           },
         }
       }),
@@ -510,6 +511,7 @@ export function useData({ initialData = null, onChange = null } = {}) {
         categories: d.categories.filter(c => c.id !== id),
         snapshots: prune(d.snapshots),
         contributions: prune(d.contributions),
+        estimateExclusions: prune(d.estimateExclusions),
       }
     })
   }, [])
@@ -541,6 +543,7 @@ export function useData({ initialData = null, onChange = null } = {}) {
       ),
       snapshots: prune(d.snapshots),
       contributions: prune(d.contributions),
+      estimateExclusions: prune(d.estimateExclusions),
     }))
   }, [])
 
@@ -584,6 +587,25 @@ export function useData({ initialData = null, onChange = null } = {}) {
   }, [setFactData, setData])
 
   const getContribution = useCallback((month) => data.contributions?.[month] || {}, [data.contributions])
+
+  // Leave one account's value for one month out of future estimates — for a
+  // one-off jump (a revaluation, a rollover) that isn't real growth. Stored as
+  // { [month]: { [accountId]: true } }. Like balances, flagging a current or
+  // past month is a fact about that history and syncs; a future month stays
+  // with its scenario.
+  const setEstimateExclusion = useCallback((month, accountId, excluded) => {
+    const write = (d) => {
+      const all = { ...(d.estimateExclusions || {}) }
+      const forMonth = { ...(all[month] || {}) }
+      if (excluded) forMonth[accountId] = true
+      else delete forMonth[accountId]
+      if (Object.keys(forMonth).length) all[month] = forMonth
+      else delete all[month]
+      return { ...d, estimateExclusions: all }
+    }
+    if (month <= getCurrentMonth()) setFactData(write)
+    else setData(write)
+  }, [setFactData, setData])
 
   // Discard a month's manually-entered balances AND contributions so it reverts
   // entirely to its estimate. Same time gate as writing: clearing a real month
@@ -736,6 +758,7 @@ export function useData({ initialData = null, onChange = null } = {}) {
     setAccountGrowth,
     updateContributions,
     getContribution,
+    setEstimateExclusion,
     clearMonthSnapshot,
     updateCategorySnapshot,
     bulkImport,

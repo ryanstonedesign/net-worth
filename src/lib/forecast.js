@@ -19,26 +19,26 @@ export function customForecastCount(lastMonth, year) {
   return Math.max(0, Math.min(endIndex - lastIndex, MAX_FORECAST_MONTHS))
 }
 
+// True when the user ticked "Exclude this month's value from future estimates"
+// for this account and month. Stored as { [month]: { [accountId]: true } }.
+export function isExcluded(exclusions, month, accountId) {
+  return !!exclusions?.[month]?.[accountId]
+}
+
 // Build the exact account model used by the chart. Missing contribution months
 // remain omitted here for behavior parity; the insight layer separately reports
 // whether that makes an answer incomplete or assumption-heavy.
-export function buildAccountModels(categories, snapshots, contributions, historyMonths, currentMonth) {
+//
+// Months the user excluded for an account (a one-off revaluation, say) are left
+// out of that account's model: they never become its starting balance and their
+// contribution doesn't count toward its monthly average.
+export function buildAccountModels(categories, snapshots, contributions, historyMonths, currentMonth, exclusions = {}) {
   const contributionMonths = Object.keys(contributions || {}).filter(month => month <= currentMonth)
   const models = {}
 
   for (const category of categories || []) {
     for (const account of category.accounts || []) {
-      const series = historyMonths
-        .map(month => snapshots?.[month]?.[account.id])
-        .filter(value => value != null)
-      // Accounts with no recorded history fall back to an explicit opening
-      // balance when one is set (what-if accounts), otherwise 0. This is an
-      // assumption, never a recorded snapshot — writing a partial snapshot for
-      // an unrecorded month would turn it into "history" and read every other
-      // account as 0.
-      const base = series.length
-        ? series[series.length - 1]
-        : (Number(account.startingBalance) || 0)
+      const annual = (Number(account.growth) || 0) / 100
 
       // An explicit per-account assumption (set by what-if scenarios) wins over
       // the recorded-history average, so accounts without history can still
@@ -49,6 +49,7 @@ export function buildAccountModels(categories, snapshots, contributions, history
           contribution = Number(account.monthlyContribution)
         } else {
           const contributionSeries = contributionMonths
+            .filter(month => !isExcluded(exclusions, month, account.id))
             .map(month => contributions?.[month]?.[account.id])
             .filter(value => value != null)
           if (contributionSeries.length) {
@@ -57,10 +58,40 @@ export function buildAccountModels(categories, snapshots, contributions, history
         }
       }
 
+      const series = historyMonths
+        .map(month => ({ month, value: snapshots?.[month]?.[account.id] }))
+        .filter(point => point.value != null)
+      // Accounts with no recorded history fall back to an explicit opening
+      // balance when one is set (what-if accounts), otherwise 0. This is an
+      // assumption, never a recorded snapshot — writing a partial snapshot for
+      // an unrecorded month would turn it into "history" and read every other
+      // account as 0.
+      let base = series.length
+        ? series[series.length - 1].value
+        : (Number(account.startingBalance) || 0)
+
+      // When the latest balances are excluded, start from the most recent one
+      // that isn't and project it across the excluded months, as though they
+      // had been estimates. With nothing left to start from, the latest
+      // balance stands.
+      if (series.length && isExcluded(exclusions, series[series.length - 1].month, account.id)) {
+        let i = series.length - 1
+        while (i >= 0 && isExcluded(exclusions, series[i].month, account.id)) i -= 1
+        if (i >= 0) {
+          const monthlyRate = Math.pow(1 + annual, 1 / 12) - 1
+          const gap = monthIndex(series[series.length - 1].month) - monthIndex(series[i].month)
+          let running = series[i].value
+          for (let step = 0; step < gap; step += 1) {
+            running = Math.max(0, Math.round(running * (1 + monthlyRate) + contribution))
+          }
+          base = running
+        }
+      }
+
       models[account.id] = {
         base,
         contribution,
-        annual: (Number(account.growth) || 0) / 100,
+        annual,
         // Set only by what-if accounts that open partway through the
         // forecast; undefined means "already open at the forecast origin".
         startMonth: account.startMonth || null,
@@ -72,8 +103,10 @@ export function buildAccountModels(categories, snapshots, contributions, history
 }
 
 // Walk the chart's forecast forward one month at a time. Explicit future
-// balances and contributions override the projection for their month.
-export function generateForecast(categories, models, overrides, contributionOverrides, lastMonth, count) {
+// balances and contributions override the projection for their month. A month
+// excluded for an account still shows what was entered, but the months after
+// it carry on from the projection as if nothing had been entered.
+export function generateForecast(categories, models, overrides, contributionOverrides, lastMonth, count, exclusions = {}) {
   if (!lastMonth || count < 1) return []
 
   const running = {}
@@ -112,6 +145,16 @@ export function generateForecast(categories, models, overrides, contributionOver
                 : model.contribution)
             : 0
           value = Math.max(0, Math.round(running[account.id] * (1 + monthlyRate) + contribution))
+        }
+
+        if (isExcluded(exclusions, month, account.id) && !(model.startMonth && month <= model.startMonth)) {
+          // Show this month's entries, but project later months from the plain
+          // estimate: average contribution, no balance override.
+          const monthlyRate = Math.pow(1 + model.annual, 1 / 12) - 1
+          const contribution = category.contributing ? model.contribution : 0
+          running[account.id] = Math.max(0, Math.round(running[account.id] * (1 + monthlyRate) + contribution))
+          accounts[account.id] = value
+          return total + value
         }
 
         running[account.id] = value

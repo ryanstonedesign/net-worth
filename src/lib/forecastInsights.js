@@ -156,6 +156,7 @@ export function createForecastDataset(data, {
     categories: data?.categories || [],
     snapshots: data?.snapshots || {},
     contributions: data?.contributions || {},
+    estimateExclusions: data?.estimateExclusions || {},
     goal: data?.goal ?? null,
   }
   const months = recordedMonths(safeData, currentMonth)
@@ -167,6 +168,7 @@ export function createForecastDataset(data, {
     safeData.contributions,
     months,
     currentMonth,
+    safeData.estimateExclusions,
   )
   const forecast = lastRecordedMonth
     ? generateForecast(
@@ -176,6 +178,7 @@ export function createForecastDataset(data, {
         safeData.contributions,
         lastRecordedMonth,
         Math.min(maxMonths, MAX_FORECAST_MONTHS),
+        safeData.estimateExclusions,
       )
     : []
 
@@ -677,7 +680,7 @@ export function applyWhatIfChanges(data, changes, {
 
   if (oneTimeChanges.length) {
     const months = recordedMonths(copy, currentMonth)
-    const models = buildAccountModels(copy.categories, copy.snapshots, copy.contributions, months, currentMonth)
+    const models = buildAccountModels(copy.categories, copy.snapshots, copy.contributions, months, currentMonth, copy.estimateExclusions || {})
     for (const change of oneTimeChanges) {
       // A one-time amount is an extra deposit (or payment) on top of whatever
       // that month would otherwise contribute.

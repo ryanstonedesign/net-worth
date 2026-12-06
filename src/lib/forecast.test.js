@@ -191,3 +191,55 @@ describe('forecast primitives', () => {
     expect(forecast[1].accounts.visa).toBeLessThan(400)
   })
 })
+
+describe('estimate exclusions', () => {
+  const home = [{
+    id: 'home', name: 'Home', type: 'asset', contributing: true,
+    accounts: [{ id: 'house', name: 'House', growth: '0' }],
+  }]
+  const snapshots = {
+    '2026-01': { house: 300000 },
+    '2026-02': { house: 400000 }, // revaluation
+  }
+  const contributions = {
+    '2026-01': { house: 100 },
+    '2026-02': { house: 50000 }, // one-off
+  }
+  const months = ['2026-01', '2026-02']
+
+  it('changes nothing when no month is excluded', () => {
+    const models = buildAccountModels(home, snapshots, contributions, months, '2026-02')
+    expect(models.house.base).toBe(400000)
+    expect(models.house.contribution).toBe(25050)
+  })
+
+  it('skips an excluded month for the starting balance and contribution average', () => {
+    const exclusions = { '2026-02': { house: true } }
+    const models = buildAccountModels(home, snapshots, contributions, months, '2026-02', exclusions)
+    expect(models.house.contribution).toBe(100)
+    // January's balance, projected one month across the excluded February.
+    expect(models.house.base).toBe(300100)
+  })
+
+  it('only affects the excluded month, not the ones after it', () => {
+    const later = { ...snapshots, '2026-03': { house: 401000 } }
+    const exclusions = { '2026-02': { house: true } }
+    const models = buildAccountModels(home, later, contributions, [...months, '2026-03'], '2026-03', exclusions)
+    expect(models.house.base).toBe(401000)
+  })
+
+  it('keeps the latest balance when every month is excluded', () => {
+    const exclusions = { '2026-01': { house: true }, '2026-02': { house: true } }
+    const models = buildAccountModels(home, snapshots, {}, months, '2026-02', exclusions)
+    expect(models.house.base).toBe(400000)
+  })
+
+  it('shows an excluded future override but projects later months without it', () => {
+    const models = { house: { base: 1000, contribution: 0, annual: 0, startMonth: null } }
+    const overrides = { '2026-03': { house: 5000 } }
+    const plain = generateForecast(home, models, overrides, {}, '2026-02', 2)
+    expect(plain.map(p => p.accounts.house)).toEqual([5000, 5000])
+    const excluded = generateForecast(home, models, overrides, {}, '2026-02', 2, { '2026-03': { house: true } })
+    expect(excluded.map(p => p.accounts.house)).toEqual([5000, 1000])
+  })
+})

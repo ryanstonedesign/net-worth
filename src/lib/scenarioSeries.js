@@ -17,8 +17,8 @@ export function scenarioSeries(data, currentMonth, forecastCount) {
   const history = dataHistory(d).filter(h => h.month <= currentMonth)
   const last = history.length ? history[history.length - 1].month : null
   if (!last || forecastCount < 1) return { history, forecast: [], lastMonth: last }
-  const models = buildAccountModels(d.categories, d.snapshots, d.contributions || {}, history.map(h => h.month), currentMonth)
-  const forecast = generateForecast(d.categories, models, d.snapshots, d.contributions || {}, last, forecastCount)
+  const models = buildAccountModels(d.categories, d.snapshots, d.contributions || {}, history.map(h => h.month), currentMonth, d.estimateExclusions || {})
+  const forecast = generateForecast(d.categories, models, d.snapshots, d.contributions || {}, last, forecastCount, d.estimateExclusions || {})
     .map(({ month, netWorth }) => ({ month, netWorth }))
   return { history, forecast, lastMonth: last }
 }

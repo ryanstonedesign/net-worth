@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Modal from './Modal'
 import { CATEGORY_COLORS, CATEGORY_ICONS } from '../hooks/useData'
+import { formatMonthDisplay } from '../utils'
 
 const rowChevron = (
   <svg className="settings-row-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -17,6 +18,9 @@ export default function EditCategorySheet({
   deleteAccount,
   renameAccount,
   setAccountGrowth,
+  month,
+  exclusions = {},
+  setEstimateExclusion,
 }) {
   const isNew = !category
   const [name, setName] = useState(category?.name ?? '')
@@ -34,6 +38,9 @@ export default function EditCategorySheet({
   const [accName, setAccName] = useState('')
   const [accSign, setAccSign] = useState('+')
   const [accMag, setAccMag] = useState('')
+  // "Exclude this month's value from future estimates" for the viewed month
+  // only. Staged like name and growth; written back on save.
+  const [accExcluded, setAccExcluded] = useState(false)
 
   const accounts = isNew ? localAccounts : (category?.accounts ?? [])
   const viewedAccount = accountView?.mode === 'edit'
@@ -52,6 +59,7 @@ export default function EditCategorySheet({
     setAccName(acc.name)
     setAccSign(growth < 0 ? '-' : '+')
     setAccMag(String(Math.abs(growth)))
+    setAccExcluded(!!exclusions?.[month]?.[acc.id])
     setAccountView({ mode: 'edit', id: acc.id })
   }
 
@@ -80,6 +88,9 @@ export default function EditCategorySheet({
     } else if (viewedAccount) {
       if (n !== viewedAccount.name) renameAccount(category.id, viewedAccount.id, n)
       if (growth !== (viewedAccount.growth ?? 0)) setAccountGrowth(category.id, viewedAccount.id, growth)
+      if (month && setEstimateExclusion && accExcluded !== !!exclusions?.[month]?.[viewedAccount.id]) {
+        setEstimateExclusion(month, viewedAccount.id, accExcluded)
+      }
     }
     setAccountView(null)
   }
@@ -193,6 +204,25 @@ export default function EditCategorySheet({
             </div>
             <p className="growth-hint">Used for future estimates</p>
           </div>
+          {accountView.mode === 'edit' && !isNew && month && (
+            <div className="form-group">
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  className="checkbox-input"
+                  checked={accExcluded}
+                  onChange={e => setAccExcluded(e.target.checked)}
+                />
+                <span className="checkbox-label">
+                  Exclude {formatMonthDisplay(month).split(' ')[0]}'s value from future estimates
+                </span>
+              </label>
+              <p className="growth-hint">
+                For a one-off jump, like a revaluation, that isn't real growth.
+                Applies to {formatMonthDisplay(month)} only.
+              </p>
+            </div>
+          )}
         </>
       ) : (
         <>

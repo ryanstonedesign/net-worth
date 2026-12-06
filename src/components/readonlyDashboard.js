@@ -38,6 +38,7 @@ export function readonlyDashboardProps(data) {
     renameAccount: noop,
     setAccountGrowth: noop,
     updateContributions: noop,
+    setEstimateExclusion: noop,
     clearMonthSnapshot: noop,
     updateCategorySnapshot: noop,
     bulkImport: noop,
