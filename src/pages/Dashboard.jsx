@@ -494,13 +494,11 @@ export default function Dashboard({
           </p>
           <p style={{ fontSize: 14, color: 'var(--c-ink-mute)', lineHeight: 1.5, marginBottom: 8 }}>
             <strong style={{ color: 'var(--c-ink-body)', fontWeight: 600 }}>One-off jumps.</strong>{' '}
-            If an account's value changes for a reason that isn't growth, like a
-            revaluation, open the account in its category and tick "Exclude
-            [month]'s growth from future estimates". That month's change is left
-            out, so estimates grow from where the account would be without the
-            jump, and its contribution doesn't count toward the monthly average.
-            The balance you entered stays as it is, and only the month you were
-            viewing is affected.
+            If a month's contribution was a one-off, like a rollover or a bonus
+            deposit, open the account in its category and tick "Exclude
+            [month]'s growth from future estimates". That month's contribution
+            won't count toward the account's monthly average. Its balance still
+            counts, and only the month you were viewing is affected.
           </p>
         </Modal>
       )}
