@@ -447,6 +447,7 @@ export default function Dashboard({
           setAccountGrowth={setAccountGrowth}
           month={selectedMonth}
           exclusions={exclusions}
+          monthBalances={snapshot}
           setEstimateExclusion={setEstimateExclusion}
         />
       )}
@@ -493,10 +494,11 @@ export default function Dashboard({
           <p style={{ fontSize: 14, color: 'var(--c-ink-mute)', lineHeight: 1.5, marginBottom: 8 }}>
             <strong style={{ color: 'var(--c-ink-body)', fontWeight: 600 }}>One-off jumps.</strong>{' '}
             If an account's value changes for a reason that isn't growth, like a
-            revaluation or a rollover, open the account in its category and tick
-            "Exclude [month]'s value from future estimates". Estimates then skip
-            that month's balance and contribution for the account. It applies only
-            to the month you were viewing, not the months after it.
+            revaluation, open the account in its category and tick "Exclude
+            [month]'s growth from future estimates". That month's change is left
+            out, so estimates grow from where the account would be without the
+            jump. The balance you entered stays as it is, and only the month you
+            were viewing is affected.
           </p>
         </Modal>
       )}

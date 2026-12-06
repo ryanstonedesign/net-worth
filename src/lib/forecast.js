@@ -19,7 +19,7 @@ export function customForecastCount(lastMonth, year) {
   return Math.max(0, Math.min(endIndex - lastIndex, MAX_FORECAST_MONTHS))
 }
 
-// True when the user ticked "Exclude this month's value from future estimates"
+// True when the user ticked "Exclude this month's growth from future estimates"
 // for this account and month. Stored as { [month]: { [accountId]: true } }.
 export function isExcluded(exclusions, month, accountId) {
   return !!exclusions?.[month]?.[accountId]
@@ -29,9 +29,10 @@ export function isExcluded(exclusions, month, accountId) {
 // remain omitted here for behavior parity; the insight layer separately reports
 // whether that makes an answer incomplete or assumption-heavy.
 //
-// Months the user excluded for an account (a one-off revaluation, say) are left
-// out of that account's model: they never become its starting balance and their
-// contribution doesn't count toward its monthly average.
+// A month the user excluded for an account (a one-off revaluation, say) has its
+// change — that month's balance minus the one before it — taken back out of the
+// starting balance, so later estimates grow from where the account would be
+// without the jump. The balance itself stays on record and still shows.
 export function buildAccountModels(categories, snapshots, contributions, historyMonths, currentMonth, exclusions = {}) {
   const contributionMonths = Object.keys(contributions || {}).filter(month => month <= currentMonth)
   const models = {}
@@ -49,7 +50,6 @@ export function buildAccountModels(categories, snapshots, contributions, history
           contribution = Number(account.monthlyContribution)
         } else {
           const contributionSeries = contributionMonths
-            .filter(month => !isExcluded(exclusions, month, account.id))
             .map(month => contributions?.[month]?.[account.id])
             .filter(value => value != null)
           if (contributionSeries.length) {
@@ -70,23 +70,14 @@ export function buildAccountModels(categories, snapshots, contributions, history
         ? series[series.length - 1].value
         : (Number(account.startingBalance) || 0)
 
-      // When the latest balances are excluded, start from the most recent one
-      // that isn't and project it across the excluded months, as though they
-      // had been estimates. With nothing left to start from, the latest
-      // balance stands.
-      if (series.length && isExcluded(exclusions, series[series.length - 1].month, account.id)) {
-        let i = series.length - 1
-        while (i >= 0 && isExcluded(exclusions, series[i].month, account.id)) i -= 1
-        if (i >= 0) {
-          const monthlyRate = Math.pow(1 + annual, 1 / 12) - 1
-          const gap = monthIndex(series[series.length - 1].month) - monthIndex(series[i].month)
-          let running = series[i].value
-          for (let step = 0; step < gap; step += 1) {
-            running = Math.max(0, Math.round(running * (1 + monthlyRate) + contribution))
-          }
-          base = running
+      // Take each excluded month's change back out. The first recorded month
+      // has nothing before it to measure a change against.
+      for (let i = 1; i < series.length; i += 1) {
+        if (isExcluded(exclusions, series[i].month, account.id)) {
+          base -= series[i].value - series[i - 1].value
         }
       }
+      base = Math.max(0, Math.round(base))
 
       models[account.id] = {
         base,
@@ -103,9 +94,10 @@ export function buildAccountModels(categories, snapshots, contributions, history
 }
 
 // Walk the chart's forecast forward one month at a time. Explicit future
-// balances and contributions override the projection for their month. A month
-// excluded for an account still shows what was entered, but the months after
-// it carry on from the projection as if nothing had been entered.
+// balances and contributions override the projection for their month. An
+// entered balance on a month excluded for an account still shows for that
+// month, but its change is dropped: the months after it build on the month
+// before, as though the account had held flat.
 export function generateForecast(categories, models, overrides, contributionOverrides, lastMonth, count, exclusions = {}) {
   if (!lastMonth || count < 1) return []
 
@@ -147,12 +139,9 @@ export function generateForecast(categories, models, overrides, contributionOver
           value = Math.max(0, Math.round(running[account.id] * (1 + monthlyRate) + contribution))
         }
 
-        if (isExcluded(exclusions, month, account.id) && !(model.startMonth && month <= model.startMonth)) {
-          // Show this month's entries, but project later months from the plain
-          // estimate: average contribution, no balance override.
-          const monthlyRate = Math.pow(1 + model.annual, 1 / 12) - 1
-          const contribution = category.contributing ? model.contribution : 0
-          running[account.id] = Math.max(0, Math.round(running[account.id] * (1 + monthlyRate) + contribution))
+        if (balanceOverrides[account.id] != null && isExcluded(exclusions, month, account.id)
+          && !(model.startMonth && month <= model.startMonth)) {
+          // Leave running where it was: this month's change doesn't carry on.
           accounts[account.id] = value
           return total + value
         }

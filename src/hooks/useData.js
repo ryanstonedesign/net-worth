@@ -588,7 +588,7 @@ export function useData({ initialData = null, onChange = null } = {}) {
 
   const getContribution = useCallback((month) => data.contributions?.[month] || {}, [data.contributions])
 
-  // Leave one account's value for one month out of future estimates — for a
+  // Leave one account's change for one month out of future estimates — for a
   // one-off jump (a revaluation, a rollover) that isn't real growth. Stored as
   // { [month]: { [accountId]: true } }. Like balances, flagging a current or
   // past month is a fact about that history and syncs; a future month stays

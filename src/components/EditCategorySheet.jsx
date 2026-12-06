@@ -20,6 +20,7 @@ export default function EditCategorySheet({
   setAccountGrowth,
   month,
   exclusions = {},
+  monthBalances = {},
   setEstimateExclusion,
 }) {
   const isNew = !category
@@ -38,7 +39,7 @@ export default function EditCategorySheet({
   const [accName, setAccName] = useState('')
   const [accSign, setAccSign] = useState('+')
   const [accMag, setAccMag] = useState('')
-  // "Exclude this month's value from future estimates" for the viewed month
+  // "Exclude this month's growth from future estimates" for the viewed month
   // only. Staged like name and growth; written back on save.
   const [accExcluded, setAccExcluded] = useState(false)
 
@@ -204,7 +205,9 @@ export default function EditCategorySheet({
             </div>
             <p className="growth-hint">Used for future estimates</p>
           </div>
-          {accountView.mode === 'edit' && !isNew && month && (
+          {/* Only a month with an entered balance has a change to exclude. */}
+          {accountView.mode === 'edit' && !isNew && month
+            && (monthBalances[accountView.id] != null || exclusions?.[month]?.[accountView.id]) && (
             <div className="form-group">
               <label className="checkbox-row">
                 <input
@@ -214,7 +217,7 @@ export default function EditCategorySheet({
                   onChange={e => setAccExcluded(e.target.checked)}
                 />
                 <span className="checkbox-label">
-                  Exclude {formatMonthDisplay(month).split(' ')[0]}'s value from future estimates
+                  Exclude {formatMonthDisplay(month).split(' ')[0]}'s growth from future estimates
                 </span>
               </label>
               <p className="growth-hint">Use for one-off adjustments that don't repeat</p>
